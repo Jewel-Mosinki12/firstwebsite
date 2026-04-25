@@ -76,6 +76,14 @@
             <a href="{{ route('admin.dashboard') }}" class="nav-item {{ Request::is('admin/dashboard') ? 'active' : '' }}">Admin Dashboard</a>
             <a href="{{ route('admin.leaves') }}" class="nav-item {{ Request::is('admin/leaves') ? 'active' : '' }}">Manage Leaves</a>
             <a href="{{ route('register') }}" class="nav-item {{ Request::is('register') ? 'active' : '' }}">Register Staff</a>
+            <li class="nav-item">
+<a class="nav-link {{ request()->routeIs('lab-sessions.create') ? 'active' : '' }}" 
+   href="{{ route('lab-sessions.create') }}" 
+   style="color: white !important;">
+    <i class="fas fa-flask mr-2" style="color: white;"></i> 
+    <span style="color: white;">Add Lab Session</span>
+</a>
+</li>
             
             <div style="margin-top: 50px;"></div>
             <form id="logout-form" action="{{ route('logout') }}" method="POST" style="display: none;">@csrf</form>
@@ -201,8 +209,8 @@
                 <div style="margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px;">
                     <form action="{{ route('assignments.publish') }}" method="POST">
     @csrf
-    <button type="submit" class="btn btn-success">
-        Publish Assignments 
+    <button type="submit" class="btn-primary" style="background: #28a745;">
+        <i class="fas fa-paper-plane"></i> Publish Assignments 
     </button>
 </form>
 
@@ -218,38 +226,42 @@
                     @endif
                 </div>
 
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Staff</th>
-                            <th>Module</th>
-                            <th>Time Slot</th>
-                            <th>Status</th>
-                            <th>Actions</th> 
-                        </tr>
-                    </thead>
+               <table class="table">
+    <thead>
+        <tr>
+            <th>Staff</th>
+            <th>Module</th>
+            <th>Day</th> <th>Time Slot</th>
+            <th>Venue</th> <th>Status</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
                     <tbody>
-                        @foreach($assignments as $assign)
-                        <tr>
-                            <td>{{ $assign->user->name }}</td>
-                            <td>{{ $assign->module_code }}</td>
-                            <td>{{ $assign->labSession->day ?? 'N/A' }}</td>
-                            <td>
-                                <span class="badge {{ $assign->status == 'Draft' ? 'draft' : 'live' }}">
-                                    {{ $assign->status }}
-                                </span>
-                            </td>
-                            <td>
-                                <form action="{{ route('assignments.destroy', $assign->id) }}" method="POST" onsubmit="return confirm('Remove this assignment?');" style="margin:0;">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" style="border: none; background: none; color: #dc3545; cursor: pointer; padding: 5px;">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                        @endforeach
+                       @foreach($assignments as $assignment)
+<tr>
+    <td>{{ $assignment->user->name }}</td>
+    <td>{{ $assignment->module_code }}</td>
+    <td>{{ $assignment->labSession->day ?? 'N/A' }}</td>
+    
+    <td>{{ $assignment->labSession->start_time ?? '' }} - {{ $assignment->labSession->end_time ?? '' }}</td>
+    
+    <td>{{ $assignment->labSession->location ?? 'No Venue' }}</td>
+    
+    <td>
+        <span class="badge {{ $assignment->is_draft ? 'bg-warning' : 'bg-success' }}">
+            {{ $assignment->status }}
+        </span>
+    </td>
+    <td>
+        <form action="{{ route('assignments.destroy', $assignment->id) }}" method="POST">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="btn btn-sm text-danger"><i class="fas fa-trash"></i></button>
+        </form>
+    </td>
+</tr>
+@endforeach
                     </tbody>
                 </table>
             </div>

@@ -3,72 +3,59 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Models\Assignment;
-use App\Models\Leave;
-use App\Models\Availability;
-use App\Models\User;
+use App\Models\Availability; 
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 
-class UserController extends Controller 
+class AvailabilityController extends Controller
 {
-    // Dashboard: Uses staff_id for schedule filtering
-    public function mySchedule()
-    {
-        $user = Auth::user();
-        $assignments = Assignment::where('staff_id', $user->staff_id)
-            ->where('is_draft', 0)
-            ->get();
-        $leaves = Leave::where('staff_id', $user->staff_id)->get();
-        
-        return view('user.dashboard', compact('assignments', 'leaves'));
-    }
-
-    // Admin: Registration with staff_id
-    public function store(Request $request)
-    {
-        $request->validate(['staff_id' => 'required|unique:users', 'name' => 'required', 'role' => 'required']);
-        
-        User::create([
-            'staff_id' => $request->staff_id,
-            'name' => $request->name,
-            'email' => $request->staff_id . '@ub.ac.bw', 
-            'role' => $request->role,
-            'password' => Hash::make($request->staff_id), 
-        ]);
-        return redirect()->route('admin.dashboard')->with('success', 'Staff registered.');
-    }
-
+    /**
+     * Show the ICT Availability form.
+     */
     public function availabilityForm()
     {
+        // Renders the page with your UB logo and day buttons
         return view('user.availability'); 
     }
 
-    // Storage: Uses staff_id column per your requirement
-    public function storeAvailability(Request $request)
+    /**
+     * Update and save the ICT Availability slot.
+     */
+    public function updateAvailability(Request $request)
     {
+        // 1. Validation: Ensures every field from your form is present
         $request->validate([
             'day' => 'required',
             'start_time' => 'required',
-            'end_time' => 'required|after:start_time',
-            'type' => 'required'
+            'end_time' => 'required|after:start_time', // Ensures time isn't backwards
+            'type' => 'required',
         ]);
 
         try {
             $user = Auth::user();
 
+            // 2. The "Clean Slate" Logic: 
+            // This prevents the table from getting messy with duplicate old slots
+            // for the same day/time for this specific staff member.
+            Availability::where('user_id', $user->id)
+                        ->where('day', $request->day)
+                        ->delete();
+
+            // 3. Create the new entry in the 'availabilities' table
+            // This populates the columns you see in your phpMyAdmin
             Availability::create([
-                'staff_id' => $user->staff_id, 
-                'day' => $request->day,
+                'user_id'    => $user->id,
+                'staff_id'   => $user->staff_id, // Including staff_id if your table uses it
+                'day'        => $request->day,
                 'start_time' => $request->start_time,
-                'end_time' => $request->end_time,
-                'type' => $request->type
+                'end_time'   => $request->end_time,
+                'type'       => $request->type,
             ]);
 
-            return back()->with('success', 'ICT Slots updated for Staff ID: ' . $user->staff_id);
+            return redirect()->back()->with('success', 'Availability updated for ' . $request->day);
 
         } catch (\Exception $e) {
-            return back()->with('error', 'Database Error: ' . $e->getMessage());
+            // If the database crashes, this tells you exactly why instead of showing a red screen
+            return redirect()->back()->with('error', 'Database Error: ' . $e->getMessage());
         }
     }
 }

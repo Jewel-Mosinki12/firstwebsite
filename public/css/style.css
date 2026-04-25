@@ -1,0 +1,164 @@
+/* ============================================================
+    1. GLOBAL SETTINGS & UB BRANDING
+   ============================================================ */
+:root {
+    --user-bg: #f0f7ff;
+    --user-primary: #3182ce;
+    --user-secondary: #ebf8ff;
+    --ub-blue: #004a99; 
+    --ub-yellow: #ffcc00;
+    --ub-green: #38a169;
+    --ub-red: #e53e3e;
+    --white: #ffffff;
+    --light-bg: #f8fafc;
+}
+
+/* ============================================================
+    2. DASHBOARD & SIDEBAR LAYOUT
+   ============================================================ */
+/* ============================================================
+    2. DASHBOARD & SIDEBAR LAYOUT (Updated Logo Styles)
+   ============================================================ */
+.dashboard-container { 
+    display: flex; 
+    min-height: 100vh; 
+}
+
+.sidebar {
+    width: 260px;
+    background: var(--ub-blue);
+    color: var(--white);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    position: fixed; 
+    height: 100vh;
+}
+
+/* Sidebar Header - Left aligned */
+.sidebar-header {
+    padding: 10px 0;
+    text-align: left; /* Moved header content to the left */
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    margin-bottom: 20px;
+}
+
+/* Increased Logo Size & Left Alignment */
+.sidebar-logo {
+    width: 110px;        /* Increased from 80px to be "a bit larger" */
+    height: auto;        
+    display: block;
+    margin: 0;           /* Removed 'auto' to snap it to the left */
+    border-radius: 6px;  
+    background: #fff;    
+    padding: 6px;        /* Slightly reduced padding to balance the larger width */
+}
+
+.side-nav a {
+    display: block;
+    color: rgba(255,255,255,0.8);
+    text-decoration: none;
+    padding: 12px 15px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    transition: 0.3s;
+    font-weight: 500;
+}
+
+.side-nav a:hover, .side-nav a.active {
+    background: rgba(255,255,255,0.1);
+    color: var(--ub-yellow);
+    padding-left: 20px;
+}
+
+/* Main Content Area Offset */
+.main-panel { 
+    flex: 1; 
+    padding: 40px; 
+    margin-left: 260px; 
+    background: var(--light-bg);
+
+}
+
+/* ============================================================
+    3. LOGIN & AUTHENTICATION (FULL WIDTH)
+   ============================================================ */
+.main-panel-full {
+    flex: 1;
+    width: 100vw;
+    margin-left: 0 !important;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background-color: #f8f9fa;
+}
+
+.login-card {
+    background: #ffffff;
+    padding: 2.5rem;
+    border-radius: 12px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+    width: 100%;
+    max-width: 420px;
+    text-align: center;
+    border-top: 6px solid var(--ub-blue);
+}
+
+/* ============================================================
+    4. TABLES & METRICS
+   ============================================================ */
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.metric-pod {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    border-left: 5px solid var(--ub-blue);
+}
+
+.metric-pod .value {
+    font-size: 2rem;
+    font-weight: 800;
+    color: var(--ub-blue);
+}
+
+.table-card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    overflow: hidden;
+}
+
+.ub-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.ub-table th {
+    background: var(--ub-blue);
+    color: white;
+    padding: 15px;
+    text-align: left;
+}
+
+.ub-table td {
+    padding: 15px;
+    border-bottom: 1px solid #eee;
+}
+
+/* Forms */
+.form-group { margin-bottom: 15px; text-align: left; }
+.form-control {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    box-sizing: border-box; /* Stops input overflow */
+}

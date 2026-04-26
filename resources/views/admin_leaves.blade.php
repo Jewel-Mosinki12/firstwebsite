@@ -15,7 +15,7 @@
             <thead>
                 <tr>
                     <th>Staff Name</th>
-                    <th>Leave Date</th>
+                    <th>Leave Period</th>
                     <th>Reason</th>
                     <th class="text-right">Actions</th>
                 </tr>
@@ -24,7 +24,11 @@
                 @forelse($leaves as $leave)
                     <tr>
                         <td><strong>{{ $leave->user->name }}</strong></td>
-                        <td>{{ \Carbon\Carbon::parse($leave->leave_date)->format('d M, Y') }}</td>
+                        <td>
+                            {{ \Carbon\Carbon::parse($leave->start_date)->format('d M, Y') }}
+                            -
+                            {{ \Carbon\Carbon::parse($leave->end_date)->format('d M, Y') }}
+                        </td>
                         <td>{{ $leave->reason }}</td>
                         <td class="text-right">
                             <form action="{{ route('leave.approve', $leave->id) }}" method="POST" style="display:inline;">
@@ -62,7 +66,7 @@
         padding: 40px;
         background-color: var(--ub-light-bg);
         min-height: 90vh;
-        font-family: 'Inter', 'Segoe UI', sans-serif;
+        font-family: "Segoe UI", Tahoma, Arial, sans-serif;
     }
 
     .panel-header {

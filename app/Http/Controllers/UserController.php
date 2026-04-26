@@ -16,6 +16,7 @@ class UserController extends Controller
     {
         $user = Auth::user();
         $assignments = Assignment::where('staff_id', $user->staff_id)
+            ->with('labSession')
             ->where('is_draft', 0)
             ->get();
         $leaves = Leave::where('staff_id', $user->staff_id)->get();

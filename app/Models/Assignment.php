@@ -15,7 +15,18 @@ class Assignment extends Model
      * Ensure session_id is included so you can link assignments to specific labs.
      */
     protected $fillable = [
-        'staff_id', 'academic_session_id', 'module_code', 'category', 'duration', 'status', 'is_draft'
+        'staff_id',
+        'academic_session_id',
+        'module_code',
+        'module_id',
+        'category',
+        'duration',
+        'venue',
+        'start_time',
+        'end_time',
+        'day_of_week',
+        'status',
+        'is_draft',
     ];
     
 

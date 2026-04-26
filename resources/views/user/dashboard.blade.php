@@ -34,13 +34,13 @@
                 </div>
                 <div class="metric-card highlight">
                     <h3>Notifications</h3>
-                    <p class="number">3</p>
+                    <p class="number">{{ $leaves->whereIn('status', ['approved', 'rejected'])->count() }}</p>
                 </div>
             </section>
 
             <section class="user-card schedule-card">
                 <div class="card-header">
-                    <h2>Current Assignment Schedule</h2>
+                    <h2>Current Assignment Registry</h2>
                     <span class="status-tag">Fixed by Admin</span>
                 </div>
                 <div class="table-responsive">
@@ -48,6 +48,9 @@
                         <thead>
                             <tr>
                                 <th>Module Code</th>
+                                <th>Day</th>
+                                <th>Time Slot</th>
+                                <th>Venue</th>
                                 <th>Category</th>
                                 <th>Duration (Hrs)</th>
                                 <th>Status</th>
@@ -57,6 +60,13 @@
     @forelse($assignments as $assignment)
         <tr>
             <td><strong>{{ $assignment->module_code }}</strong></td>
+            <td>{{ $assignment->day_of_week ?? ($assignment->labSession->day ?? 'N/A') }}</td>
+            <td>
+                {{ $assignment->start_time ?? ($assignment->labSession->start_time ?? 'N/A') }}
+                -
+                {{ $assignment->end_time ?? ($assignment->labSession->end_time ?? 'N/A') }}
+            </td>
+            <td>{{ $assignment->venue ?? ($assignment->labSession->location ?? 'N/A') }}</td>
             <td>{{ $assignment->category }}</td>
             <td>{{ $assignment->duration }} hrs</td>
             <td>
@@ -65,10 +75,49 @@
         </tr>
     @empty
         <tr>
-            <td colspan="4" class="text-center">No official assignments published yet.</td>
+            <td colspan="7" class="text-center">No official assignments published yet.</td>
         </tr>
     @endforelse
 </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="user-card">
+                <div class="card-header">
+                    <h2>Leave Request Status</h2>
+                    <span class="status-tag">Updated by Admin</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="styled-table">
+                        <thead>
+                            <tr>
+                                <th>Period</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($leaves as $leave)
+                                <tr>
+                                    <td>
+                                        {{ \Carbon\Carbon::parse($leave->start_date)->format('d M Y') }}
+                                        -
+                                        {{ \Carbon\Carbon::parse($leave->end_date)->format('d M Y') }}
+                                    </td>
+                                    <td>{{ $leave->reason }}</td>
+                                    <td>
+                                        <span class="badge {{ strtolower($leave->status) === 'approved' ? 'bg-success' : (strtolower($leave->status) === 'rejected' ? 'bg-danger' : 'bg-warning') }}">
+                                            {{ strtoupper($leave->status) }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="3" class="text-center">No leave requests submitted yet.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
                     </table>
                 </div>
             </section>
@@ -133,6 +182,7 @@
     .badge { padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; color: white; }
     .bg-warning { background-color: var(--ub-orange); color: #212529; }
     .bg-success { background-color: var(--ub-green); }
+    .bg-danger { background-color: var(--ub-red); }
     .text-center { text-align: center; }
 </style>
 @endsection

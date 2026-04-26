@@ -10,6 +10,7 @@ use App\Models\AcademicSession;
 use App\Models\LabSession; 
 use App\Models\Availability;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class AllocationController extends Controller
 {
@@ -32,77 +33,234 @@ class AllocationController extends Controller
 
     public function generateAutoSchedule(Request $request)
     {
-        // FIX 1: Validate session ID exists
-        $sessionId = $request->academic_session_id;
-        if (!$sessionId) {
-            return back()->with('error', 'Please select an academic session.');
+        $sessionId = (int) ($request->academic_session_id ?? 0);
+        if ($sessionId <= 0) {
+            $sessionId = (int) AcademicSession::query()->orderByDesc('id')->value('id');
+        }
+
+        if ($sessionId <= 0) {
+            return back()->with('error', 'No academic sessions found. Please create one first.');
+        }
+
+        if (!AcademicSession::find($sessionId)) {
+            return back()->with('error', 'Selected academic session does not exist.');
         }
 
         return DB::transaction(function () use ($sessionId) {
-            $labs = LabSession::where('academic_session_id', $sessionId)->get();
-            $users = User::where('role', '!=', 'admin')->get();
-            $count = 0;
+            $labs = LabSession::where('academic_session_id', $sessionId)
+                ->where('type', 'ICT')
+                ->get()
+                ->map(function ($lab) {
+                    $start = Carbon::parse($lab->start_time);
+                    $duration = (int) ($lab->duration ?? 0);
+                    $lab->computed_end_time = $start->copy()->addHours($duration)->format('H:i:s');
+                    return $lab;
+                });
 
-            // Clear existing drafts
+            if ($labs->isEmpty()) {
+                return back()->with('error', 'No ICT sessions found for the selected academic session.');
+            }
+
+            // Remove prior drafts for this session before generating a fresh draft set.
             Assignment::where('academic_session_id', $sessionId)
-                      ->where('is_draft', true)
-                      ->delete();
+                ->where('is_draft', true)
+                ->delete();
 
-            foreach ($labs as $lab) {
-                $assignedToLab = 0;
+            $tas = User::whereRaw('LOWER(TRIM(role)) IN (?, ?)', ['ta', 'demonstrator'])->get()
+                ->filter(fn ($u) => strtolower(trim((string) $u->role)) === 'ta')
+                ->values();
+            $demos = User::whereRaw('LOWER(TRIM(role)) IN (?, ?)', ['demo', 'demonstrator'])->get()
+                ->filter(fn ($u) => in_array(strtolower(trim((string) $u->role)), ['demo', 'demonstrator'], true))
+                ->values();
 
-                foreach ($users as $user) {
-                    if ($assignedToLab >= 2) break;
+            $limits = ['ta' => 10, 'demo' => 13];
+            $currentHours = [];
 
-                    // 1. Calculate TOTAL hours
-                    $totalAssigned = Assignment::where('staff_id', $user->staff_id)
-                        ->where('academic_session_id', $sessionId)
+            foreach ($tas as $user) {
+                $currentHours[$user->staff_id] = (int) Assignment::where('staff_id', $user->staff_id)
+                    ->where('category', 'ICT')
+                    ->sum('duration');
+            }
+
+            foreach ($demos as $user) {
+                if (!array_key_exists($user->staff_id, $currentHours)) {
+                    $currentHours[$user->staff_id] = (int) Assignment::where('staff_id', $user->staff_id)
+                        ->where('category', 'ICT')
                         ->sum('duration');
-
-                    // 2. Check against max_hours
-                    if (($totalAssigned + $lab->duration) > $user->max_hours) {
-                        continue;
-                    }
-
-                    // 3. ICT-Specific Rule
-                    if ($lab->type === 'ICT') {
-                        $isAvailable = Availability::where('staff_id', $user->staff_id)
-                            ->where('day', $lab->day)
-                            ->where('start_time', '<=', $lab->start_time)
-                            ->exists();
-
-                        if (!$isAvailable) continue;
-                    }
-
-                    // 4. Time Conflict Validation
-                    // FIX 2: Added 'use ($lab, $sessionId)' so the closure can see them
-                    $hasTimeConflict = Assignment::where('staff_id', $user->staff_id)
-                        ->whereHas('labSession', function($q) use ($lab, $sessionId) {
-                            $q->where('day', $lab->day)
-                              ->where('start_time', $lab->start_time)
-                              ->where('academic_session_id', $sessionId);
-                        })->exists();
-
-                    if ($hasTimeConflict) continue;
-
-                    // 5. Create Draft Assignment
-                    Assignment::create([
-                        'staff_id'            => $user->staff_id,
-                        'academic_session_id' => $sessionId, // FIX 3: Corrected variable name
-                        'module_code'         => $lab->module_code, // FIX 4: Use code, not ID
-                        'category'            => $lab->type,
-                        'duration'            => $lab->duration,
-                        'is_draft'            => true,
-                        'status'              => 'Draft'
-                    ]);
-
-                    $count++;
-                    $assignedToLab++;
                 }
             }
 
-            return back()->with('success', "Auto-scheduler completed! Generated $count draft assignments.");
+            $scheduled = [];
+            $unfilled = [];
+            $created = 0;
+
+            while ($labs->isNotEmpty()) {
+                // Prioritize hard-to-fill sessions first.
+                $labs = $labs->sortBy(function ($lab) use (&$scheduled, $tas, $demos, $currentHours, $limits, $labs) {
+                    $remainingDurations = $labs->pluck('duration')->map(fn ($d) => (int) $d)->all();
+                    $taCount = $this->rankEligibleUsers($tas, $lab, $scheduled, $currentHours, $limits['ta'], 'ta', $remainingDurations)->count();
+                    $demoCount = $this->rankEligibleUsers($demos, $lab, $scheduled, $currentHours, $limits['demo'], 'demo', $remainingDurations)->count();
+                    return $taCount + $demoCount;
+                })->values();
+
+                $lab = $labs->shift();
+                $remainingDurations = $labs->pluck('duration')->map(fn ($d) => (int) $d)->all();
+
+                $picked = [
+                    'ta' => collect(),
+                    'demo' => collect(),
+                ];
+
+                $picked['ta'] = $this->rankEligibleUsers($tas, $lab, $scheduled, $currentHours, $limits['ta'], 'ta', $remainingDurations)->take(2)->values();
+                $demoRequired = $demos->count() > 0;
+                $picked['demo'] = $demoRequired
+                    ? $this->rankEligibleUsers($demos, $lab, $scheduled, $currentHours, $limits['demo'], 'demo', $remainingDurations)->take(1)->values()
+                    : collect();
+
+                if ($picked['ta']->count() < 2 || ($demoRequired && $picked['demo']->count() < 1)) {
+                    $unfilled[] = "{$lab->module_code} ({$lab->day} {$lab->start_time})";
+                    continue;
+                }
+
+                foreach (['ta', 'demo'] as $group) {
+                    foreach ($picked[$group] as $user) {
+                        Assignment::create([
+                            'staff_id'            => $user->staff_id,
+                            'module_code'         => $lab->module_code,
+                            'module_id'           => $lab->module_code,
+                            'academic_session_id' => $sessionId,
+                            'category'            => 'ICT',
+                            'duration'            => (int) $lab->duration,
+                            'venue'               => $lab->location,
+                            'start_time'          => $lab->start_time,
+                            'end_time'            => $lab->computed_end_time,
+                            'day_of_week'         => $lab->day,
+                            'status'              => 'Draft',
+                            'is_draft'            => true,
+                        ]);
+
+                        $scheduled[$user->staff_id][] = [
+                            'day' => $lab->day,
+                            'start' => $lab->start_time,
+                            'end' => $lab->computed_end_time,
+                        ];
+                        $currentHours[$user->staff_id] = (int) $currentHours[$user->staff_id] + (int) $lab->duration;
+                        $created++;
+                    }
+                }
+            }
+
+            $message = "Auto-scheduler completed. Generated {$created} draft assignments.";
+            if ($demos->count() === 0) {
+                $message .= ' No Demo/Demonstrator users were found, so schedule was generated with TAs only.';
+            }
+            if (!empty($unfilled)) {
+                $message .= ' Unfilled sessions: ' . implode(', ', $unfilled) . '.';
+            }
+
+            return back()->with('success', $message);
         });
+    }
+
+    private function rankEligibleUsers($users, $lab, array $scheduled, array $currentHours, int $limit, string $roleGroup, array $remainingDurations)
+    {
+        return $users
+            ->filter(function ($user) use ($lab, $scheduled, $currentHours, $limit, $roleGroup, $remainingDurations) {
+                $staffId = $user->staff_id;
+                $hoursNow = (int) ($currentHours[$staffId] ?? 0);
+                $newHours = $hoursNow + (int) $lab->duration;
+
+                if ($newHours > $limit) {
+                    return false;
+                }
+
+                if (!$this->isAvailableForLab($staffId, $lab)) {
+                    return false;
+                }
+
+                if ($this->hasTimeConflict($staffId, $lab, $scheduled)) {
+                    return false;
+                }
+
+                // Prefer assignments that can still reach exact target hours with remaining session durations.
+                return $this->canStillReachTarget($newHours, $limit, $remainingDurations);
+            })
+            ->sortBy(function ($user) use ($currentHours, $roleGroup) {
+                $hours = (int) ($currentHours[$user->staff_id] ?? 0);
+                // Secondary sort by staff_id for deterministic output.
+                return sprintf('%03d-%s-%s', $hours, $roleGroup, $user->staff_id);
+            })
+            ->values();
+    }
+
+    private function isAvailableForLab(string $staffId, $lab): bool
+    {
+        return Availability::where('user_id', $staffId)
+            ->where('day', $lab->day)
+            ->where('start_time', '<=', $lab->start_time)
+            ->where('end_time', '>=', $lab->computed_end_time)
+            ->exists();
+    }
+
+    private function hasTimeConflict(string $staffId, $lab, array $scheduled): bool
+    {
+        $newStart = Carbon::parse($lab->start_time);
+        $newEnd = Carbon::parse($lab->computed_end_time);
+
+        $existing = Assignment::where('staff_id', $staffId)
+            ->where('day_of_week', $lab->day)
+            ->get(['start_time', 'end_time', 'day_of_week']);
+
+        foreach ($existing as $slot) {
+            $start = Carbon::parse($slot->start_time);
+            $end = Carbon::parse($slot->end_time);
+            if ($newStart < $end && $newEnd > $start) {
+                return true;
+            }
+        }
+
+        foreach ($scheduled[$staffId] ?? [] as $slot) {
+            if ($slot['day'] !== $lab->day) {
+                continue;
+            }
+            $start = Carbon::parse($slot['start']);
+            $end = Carbon::parse($slot['end']);
+            if ($newStart < $end && $newEnd > $start) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function canStillReachTarget(int $current, int $target, array $remainingDurations): bool
+    {
+        if ($current === $target) {
+            return true;
+        }
+
+        if ($current > $target) {
+            return false;
+        }
+
+        $needed = $target - $current;
+        $reachable = array_fill(0, $needed + 1, false);
+        $reachable[0] = true;
+
+        foreach ($remainingDurations as $duration) {
+            $duration = (int) $duration;
+            if ($duration <= 0) {
+                continue;
+            }
+
+            for ($i = $needed; $i >= $duration; $i--) {
+                if ($reachable[$i - $duration]) {
+                    $reachable[$i] = true;
+                }
+            }
+        }
+
+        return $reachable[$needed];
     }
 
     public function store(Request $request)

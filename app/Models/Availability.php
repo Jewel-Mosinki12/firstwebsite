@@ -6,6 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 
 class Availability extends Model
 {
-    // This allows these specific columns to receive data from your form
-    protected $fillable = ['staff_id', 'day', 'start_time', 'end_time', 'type'];
+    // These columns are written by the availability form.
+    protected $fillable = ['user_id', 'day', 'start_time', 'end_time', 'type'];
 }

@@ -79,7 +79,7 @@ class User extends Authenticatable
 
     public function availabilities(): HasMany
     {
-        return $this->hasMany(Availability::class, 'staff_id', 'staff_id');
+        return $this->hasMany(Availability::class, 'user_id', 'staff_id');
     }
 
     public function leaves(): HasMany

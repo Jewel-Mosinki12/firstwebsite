@@ -22,34 +22,29 @@ class AvailabilityController extends Controller
      */
     public function updateAvailability(Request $request)
     {
-        // 1. Validation: Ensures every field from your form is present
         $request->validate([
-            'day' => 'required',
-            'start_time' => 'required',
+            'day' => 'required|in:Monday,Tuesday,Wednesday,Thursday,Friday',
+            'start_time' => 'required|date_format:H:i',
             'end_time' => 'required|after:start_time', // Ensures time isn't backwards
             'type' => 'required',
         ]);
 
         try {
             $user = Auth::user();
+            $staffId = $user->staff_id;
 
-            // 2. The "Clean Slate" Logic: 
-            // This prevents the table from getting messy with duplicate old slots
-            // for the same day/time for this specific staff member.
-            Availability::where('user_id', $user->id)
-                        ->where('day', $request->day)
-                        ->delete();
-
-            // 3. Create the new entry in the 'availabilities' table
-            // This populates the columns you see in your phpMyAdmin
-            Availability::create([
-                'user_id'    => $user->id,
-                'staff_id'   => $user->staff_id, // Including staff_id if your table uses it
-                'day'        => $request->day,
-                'start_time' => $request->start_time,
-                'end_time'   => $request->end_time,
-                'type'       => $request->type,
-            ]);
+            // Keep one availability slot per user per day.
+            Availability::updateOrCreate(
+                [
+                    'user_id' => $staffId,
+                    'day' => $request->day,
+                ],
+                [
+                    'start_time' => $request->start_time,
+                    'end_time' => $request->end_time,
+                    'type' => $request->type,
+                ]
+            );
 
             return redirect()->back()->with('success', 'Availability updated for ' . $request->day);
 

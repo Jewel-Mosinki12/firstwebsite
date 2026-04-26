@@ -130,4 +130,23 @@ class AssignmentController extends Controller
 
     return redirect()->back()->with('success', 'Assignment removed.');
  }
+
+    /**
+     * Publish all current draft assignments.
+     */
+    public function publish(): RedirectResponse
+    {
+        $draftCount = Assignment::where('is_draft', true)->count();
+
+        if ($draftCount === 0) {
+            return redirect()->back()->with('status', 'No draft assignments found to publish.');
+        }
+
+        Assignment::where('is_draft', true)->update([
+            'is_draft' => false,
+            'status' => 'Published',
+        ]);
+
+        return redirect()->back()->with('success', "{$draftCount} draft assignments published successfully.");
+    }
 }

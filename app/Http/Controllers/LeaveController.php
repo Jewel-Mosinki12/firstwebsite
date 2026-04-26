@@ -15,15 +15,15 @@ class LeaveController extends Controller
      */
     public function create()
     {
-        $userId = Auth::id();
+        $staffId = Auth::user()->staff_id;
 
         // 1. Fetch Leaves for the history table
-        $leaves = Leave::where('user_id', $userId)
-                       ->orderBy('leave_date', 'desc')
+        $leaves = Leave::where('staff_id', $staffId)
+                       ->orderBy('start_date', 'desc')
                        ->get();
 
         // 2. Fetch Assignments so the "Assigned Duties" count doesn't break
-        $assignments = Assignment::where('user_id', $userId)->get();
+        $assignments = Assignment::where('staff_id', $staffId)->get();
 
         // Sending both to the view
         return view('user.leave_request', compact('leaves', 'assignments'));
@@ -36,16 +36,18 @@ class LeaveController extends Controller
     {
         // 1. Validation
         $request->validate([
-            'leave_date' => 'required|date|after_or_equal:today',
+            'start_date' => 'required|date|after_or_equal:today',
+            'end_date'   => 'required|date|after_or_equal:start_date',
             'reason'     => 'required|string|max:500',
         ]);
 
         // 2. Creation
         Leave::create([
-            'user_id'    => Auth::id(), 
-            'leave_date' => $request->leave_date,
+            'staff_id'   => Auth::user()->staff_id,
+            'start_date' => $request->start_date,
+            'end_date'   => $request->end_date,
             'reason'     => $request->reason,
-            'status'     => 'pending', 
+            'status'     => 'pending',
         ]);
 
         // 3. Response: Redirect back to the form

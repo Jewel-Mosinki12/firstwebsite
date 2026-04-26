@@ -25,8 +25,13 @@
             <form action="{{ route('leave.store') }}" method="POST" class="styled-form">
                 @csrf
                 <div class="form-group">
-                    <label for="leave_date">Intended Date of Absence</label>
-                    <input type="date" id="leave_date" name="leave_date" required min="{{ date('Y-m-d') }}">
+                    <label for="start_date">Start Date of Leave</label>
+                    <input type="date" id="start_date" name="start_date" required min="{{ date('Y-m-d') }}">
+                </div>
+
+                <div class="form-group">
+                    <label for="end_date">End Date of Leave</label>
+                    <input type="date" id="end_date" name="end_date" required min="{{ date('Y-m-d') }}">
                 </div>
 
                 <div class="form-group">
@@ -45,7 +50,11 @@
                 @forelse($leaves as $leave)
                     <div class="history-item">
                         <div class="item-main">
-                            <span class="date-label">{{ \Carbon\Carbon::parse($leave->leave_date)->format('D, d M Y') }}</span>
+                            <span class="date-label">
+                                {{ \Carbon\Carbon::parse($leave->start_date)->format('D, d M Y') }}
+                                -
+                                {{ \Carbon\Carbon::parse($leave->end_date)->format('D, d M Y') }}
+                            </span>
                             <p class="reason-text">{{ $leave->reason }}</p>
                         </div>
                         
@@ -67,7 +76,7 @@
 
 <style>
     /* Professional Layout */
-    .leave-portal { max-width: 1100px; margin: 3rem auto; padding: 0 1.5rem; font-family: 'Inter', sans-serif; }
+    .leave-portal { max-width: 1100px; margin: 3rem auto; padding: 0 1.5rem; font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
     .portal-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 2.5rem; align-items: start; }
 
     /* Branding Header */
@@ -115,6 +124,7 @@
     .status-pill { padding: 6px 14px; border-radius: 20px; font-size: 0.7rem; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; border: 1px solid transparent; }
     .status-pill.pending { background: #fefce8; color: #854d0e; border-color: #fef08a; }
     .status-pill.approved { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+    .status-pill.rejected { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
     .status-pill.declined { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
 
     @media (max-width: 850px) { .portal-grid { grid-template-columns: 1fr; } }

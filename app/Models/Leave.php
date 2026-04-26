@@ -12,8 +12,9 @@ class Leave extends Model
     // The 'Mass Assignment' protection (The Immune System)
     // Only these columns can be filled by the user
     protected $fillable = [
-        'user_id',
-        'leave_date',
+        'staff_id',
+        'start_date',
+        'end_date',
         'reason',
         'status',
     ];
@@ -23,6 +24,6 @@ class Leave extends Model
      */
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'staff_id', 'staff_id');
     }
 }

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Assignment;
 use App\Models\Leave;
 use App\Models\LabSession; // Added to support your Manual Override dropdown
+use App\Models\AcademicSession;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -26,7 +27,7 @@ class AdminController extends Controller
     // 2. Fetch data for tables and dropdowns
     $users = User::all(); 
     $modules = Module::all();
-    $sessions = LabSession::all(); 
+    $sessions = AcademicSession::all();
     $assignments = Assignment::with(['user', 'labSession'])->get();
 
     // 3. Calculate overloaded staff (based on 2 hours per lab session)
@@ -130,7 +131,10 @@ class AdminController extends Controller
      */
     public function reviewLeaves()
     {
-        $leaves = Leave::where('status', 'pending')->with('user')->get();
+        $leaves = Leave::with('user')
+            ->whereRaw('LOWER(status) = ?', ['pending'])
+            ->orderBy('start_date', 'asc')
+            ->get();
         return view('admin_leaves', compact('leaves')); 
     }
 

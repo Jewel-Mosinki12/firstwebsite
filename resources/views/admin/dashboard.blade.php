@@ -12,10 +12,10 @@
             --white: #ffffff;
             --off-white: #f4f7f9;
             --border: #e2e8f0;
-            --font-serif: "Times New Roman", Times, serif; 
+            --app-font: "Segoe UI", Tahoma, Arial, sans-serif;
         }
 
-        body, html { margin: 0; padding: 0; height: 100%; font-family: var(--font-serif); background: var(--off-white); }
+        body, html { margin: 0; padding: 0; height: 100%; font-family: var(--app-font); background: var(--off-white); }
         .ub-full-wrapper { display: flex; min-height: 100vh; }
         
         /* Sidebar */
@@ -62,7 +62,7 @@
 
         .form-group { margin-bottom: 15px; }
         label { display: block; margin-bottom: 5px; font-weight: bold; }
-        select, input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-family: var(--font-serif); box-sizing: border-box; }
+        select, input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-family: var(--app-font); box-sizing: border-box; }
     </style>
 </head>
 <body>
@@ -180,6 +180,15 @@
 
             <form action="{{ route('admin.generate') }}" method="POST">
                 @csrf
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label>Select Academic Session</label>
+                    <select name="academic_session_id" required>
+                        <option value="">Choose session</option>
+                        @foreach($sessions as $session)
+                            <option value="{{ $session->id }}">{{ $session->name ?? ('Session #' . $session->id) }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <button type="submit" class="btn-primary" style="background: #28a745;">
                     <i class="fas fa-rocket"></i> Generate Automated ICT Schedule
                 </button>
@@ -195,7 +204,7 @@
                         <label>Staff Member</label>
                         <select name="user_id" required>
                             @foreach($users as $user)
-                                <option value="{{ $user->id }}">{{ $user->name }} ({{ $user->staff_id }})</option>
+                                <option value="{{ $user->staff_id }}">{{ $user->name }} ({{ $user->staff_id }})</option>
                             @endforeach
                         </select>
                     </div>
@@ -240,13 +249,13 @@
                     <tbody>
                        @foreach($assignments as $assignment)
 <tr>
-    <td>{{ $assignment->user->name }}</td>
+    <td>{{ $assignment->user->name ?? 'Unknown Staff' }}</td>
     <td>{{ $assignment->module_code }}</td>
-    <td>{{ $assignment->labSession->day ?? 'N/A' }}</td>
+    <td>{{ $assignment->day_of_week ?? ($assignment->labSession->day ?? 'N/A') }}</td>
     
-    <td>{{ $assignment->labSession->start_time ?? '' }} - {{ $assignment->labSession->end_time ?? '' }}</td>
+    <td>{{ $assignment->start_time ?? ($assignment->labSession->start_time ?? '') }} - {{ $assignment->end_time ?? ($assignment->labSession->end_time ?? '') }}</td>
     
-    <td>{{ $assignment->labSession->location ?? 'No Venue' }}</td>
+    <td>{{ $assignment->venue ?? ($assignment->labSession->location ?? 'No Venue') }}</td>
     
     <td>
         <span class="badge {{ $assignment->is_draft ? 'bg-warning' : 'bg-success' }}">

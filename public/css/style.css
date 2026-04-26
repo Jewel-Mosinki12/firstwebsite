@@ -5,12 +5,20 @@
     --user-bg: #f0f7ff;
     --user-primary: #3182ce;
     --user-secondary: #ebf8ff;
+    --app-font: "Segoe UI", Tahoma, Arial, sans-serif;
     --ub-blue: #004a99; 
     --ub-yellow: #ffcc00;
     --ub-green: #38a169;
     --ub-red: #e53e3e;
     --white: #ffffff;
     --light-bg: #f8fafc;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--app-font);
 }
 
 /* ============================================================
